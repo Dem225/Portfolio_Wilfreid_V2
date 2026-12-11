@@ -1,22 +1,34 @@
-﻿
-const DASHBOARD_API_URL =
+﻿const DASHBOARD_API_URL =
     window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
         ? "http://localhost:8000"
         : "https://wilfreid-portfolio-api.onrender.com";
 
-// RÃ©cupÃ©rer le token administrateur
-const token = localStorage.getItem("access_token");
+function getAuthToken() {
+    return localStorage.getItem("access_token");
+}
 
-// Fonction pour rÃ©cupÃ©rer les donnÃ©es de l'API
+function handleUnauthorized(response) {
+    if (response.status === 401) {
+        localStorage.removeItem("access_token");
+        window.location.replace("login.html");
+        return true;
+    }
+    return false;
+}
+
+// Récupérer les données de l'API
 async function fetchAPI(endpoint) {
+    const token = getAuthToken();
     const response = await fetch(`${DASHBOARD_API_URL}${endpoint}`, {
-        headers: {
-            "Authorization": `Bearer ${token}`
-        }
+        headers: token ? { "Authorization": `Bearer ${token}` } : {}
     });
 
+    if (handleUnauthorized(response)) {
+        return null;
+    }
+
     if (!response.ok) {
-        throw new Error(`Erreur API : ${endpoint}`);
+        throw new Error(`Erreur API : ${endpoint} (${response.status})`);
     }
 
     return await response.json();
@@ -25,37 +37,55 @@ async function fetchAPI(endpoint) {
 // Charger les statistiques
 async function loadDashboard() {
     try {
-        const [
-            projects,
-            skills,
-            formations,
-            messages
-        ] = await Promise.all([
+        const results = await Promise.allSettled([
             fetchAPI("/projects/"),
             fetchAPI("/skills/"),
             fetchAPI("/formations/"),
             fetchAPI("/contact/")
         ]);
 
-        // Afficher les statistiques
-        document.getElementById("total-projects").textContent = projects.length;
-        document.getElementById("total-skills").textContent = skills.length;
-        document.getElementById("total-formations").textContent = formations.length;
-        document.getElementById("total-messages").textContent = messages.length;
+        const [projectsResult, skillsResult, formationsResult, messagesResult] = results;
+        const projects = projectsResult.status === "fulfilled" && Array.isArray(projectsResult.value) ? projectsResult.value : null;
+        const skills = skillsResult.status === "fulfilled" && Array.isArray(skillsResult.value) ? skillsResult.value : null;
+        const formations = formationsResult.status === "fulfilled" && Array.isArray(formationsResult.value) ? formationsResult.value : null;
+        const messages = messagesResult.status === "fulfilled" && Array.isArray(messagesResult.value) ? messagesResult.value : null;
+
+        // Afficher les statistiques (garder "—" si une source échoue)
+        document.getElementById("total-projects").textContent = projects ? projects.length : "—";
+        document.getElementById("total-skills").textContent = skills ? skills.length : "—";
+        document.getElementById("total-formations").textContent = formations ? formations.length : "—";
+        document.getElementById("total-messages").textContent = messages ? messages.length : "—";
 
         // Compter les messages non lus
-        const unreadMessages = messages.filter(
-            message => !message.is_read
-        );
+        const unreadMessages = messages ? messages.filter(message => !message.is_read) : [];
+        document.getElementById("unread-messages").textContent = messages ? unreadMessages.length : "—";
 
-        document.getElementById("unread-messages").textContent =
-            unreadMessages.length;
+        // Afficher les messages récents
+        if (messages) {
+            displayRecentMessages(messages);
+        } else {
+            document.getElementById("recent-messages").innerHTML = `
+                <p class="py-6 text-center text-sm text-red-500">
+                    Impossible de charger les messages.
+                </p>
+            `;
+        }
 
-        // Afficher les messages rÃ©cents
-        displayRecentMessages(messages);
+        // Afficher les projets récents
+        if (projects) {
+            displayRecentProjects(projects);
+        } else {
+            document.getElementById("recent-projects").innerHTML = `
+                <p class="py-6 text-center text-sm text-red-500">
+                    Impossible de charger les projets.
+                </p>
+            `;
+        }
 
-        // Afficher les projets rÃ©cents
-        displayRecentProjects(projects);
+        const failed = results.filter(r => r.status === "rejected");
+        if (failed.length > 0) {
+            console.error("Certaines données du dashboard n'ont pas pu être chargées :", failed.map(f => f.reason));
+        }
 
     } catch (error) {
         console.error("Erreur de chargement du dashboard :", error);
@@ -63,14 +93,14 @@ async function loadDashboard() {
 }
 
 
-// Afficher les messages rÃ©cents
+// Afficher les messages récents
 function displayRecentMessages(messages) {
     const container = document.getElementById("recent-messages");
 
     if (!messages.length) {
         container.innerHTML = `
             <p class="py-6 text-center text-sm text-gray-400">
-                Aucun message reÃ§u pour le moment.
+                Aucun message reçu pour le moment.
             </p>
         `;
         return;
@@ -87,9 +117,7 @@ function displayRecentMessages(messages) {
                     ${escapeHTML(message.name)}
                 </p>
 
-                <span class="text-xs ${
-                    message.is_read ? "text-gray-400" : "text-green-600"
-                }">
+                <span class="text-xs ${message.is_read ? "text-gray-400" : "text-green-600"}">
                     ${message.is_read ? "Lu" : "Non lu"}
                 </span>
             </div>
@@ -106,14 +134,14 @@ function displayRecentMessages(messages) {
 }
 
 
-// Afficher les projets rÃ©cents
+// Afficher les projets récents
 function displayRecentProjects(projects) {
     const container = document.getElementById("recent-projects");
 
     if (!projects.length) {
         container.innerHTML = `
             <p class="py-6 text-center text-sm text-gray-400">
-                Aucun projet enregistrÃ© pour le moment.
+                Aucun projet enregistré pour le moment.
             </p>
         `;
         return;
@@ -131,7 +159,7 @@ function displayRecentProjects(projects) {
 }
 
 
-// Ã‰viter l'injection de code HTML
+// Éviter l'injection de code HTML
 function escapeHTML(value) {
     return String(value ?? "").replace(/[&<>"']/g, character => ({
         "&": "&amp;",
@@ -143,7 +171,7 @@ function escapeHTML(value) {
 }
 
 
-// DÃ©connexion
+// Déconnexion
 const logoutButton = document.getElementById("logout-btn");
 
 if (logoutButton) {
