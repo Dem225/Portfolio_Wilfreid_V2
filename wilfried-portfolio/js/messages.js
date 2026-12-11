@@ -1,5 +1,9 @@
 ﻿
-const MESSAGES_API_URL = "http://localhost:8000/contact/";
+const API_URL =
+    window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+        ? "http://localhost:8000"
+        : "https://wilfreid-portfolio-api.onrender.com";
+const MESSAGES_API_URL = `${API_URL}/contact/`;
 
 const messagesContainer = document.getElementById("messages-container");
 const messageModal = document.getElementById("message-modal");

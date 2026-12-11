@@ -1,5 +1,9 @@
 ﻿
-const FORMATIONS_API_URL = "http://localhost:8000/formations/";
+const API_URL =
+    window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+        ? "http://localhost:8000"
+        : "https://wilfreid-portfolio-api.onrender.com";
+const FORMATIONS_API_URL = `${API_URL}/formations/`;
 
 const token = () => localStorage.getItem("access_token");
 

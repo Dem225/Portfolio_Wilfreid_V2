@@ -1,5 +1,9 @@
 ﻿
-const SKILLS_API_URL = "http://localhost:8000/skills/";
+const API_URL =
+    window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+        ? "http://localhost:8000"
+        : "https://wilfreid-portfolio-api.onrender.com";
+const SKILLS_API_URL = `${API_URL}/skills/`;
 
 const skillForm = document.getElementById("skill-form");
 const skillFormSection = document.getElementById("skill-form-section");

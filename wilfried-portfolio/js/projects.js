@@ -1,5 +1,9 @@
 ﻿
-const PROJECTS_API_URL = "http://localhost:8000/projects/";
+const API_URL =
+    window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+        ? "http://localhost:8000"
+        : "https://wilfreid-portfolio-api.onrender.com";
+const PROJECTS_API_URL = `${API_URL}/projects/`;
 
 const projectsContainer = document.getElementById("projects-container");
 const projectForm = document.getElementById("project-form");
